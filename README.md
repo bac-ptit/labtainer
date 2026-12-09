@@ -29,40 +29,45 @@ Bộ 8 bài lab mô phỏng toàn diện các kiến trúc Đăng nhập một l
 
 ### Hướng Dẫn Cài Đặt & Thực Hiện Các Bài Lab Kerberos SSO
 
-#### Cách 1: Cài đặt trực tiếp qua `imodule`
+#### Cách 1: Cài đặt và khởi chạy trực tiếp qua `imodule`
 ```bash
 # Bài 1: SSO Cơ bản & AS-REP Roasting
-imodule https://github.com/bac-ptit/labtainer/raw/main/sso-kerberos-hoangbac2004-imodule.tar
+imodule https://github.com/bac-ptit/labtainer/raw/refs/heads/main/sso-kerberos.tar
+labtainer sso-kerberos
 
 # Bài 2: Ticket Delegation & Unconstrained Delegation Risk
-imodule https://github.com/bac-ptit/labtainer/raw/main/sso-delegation-hoangbac2004-imodule.tar
+imodule https://github.com/bac-ptit/labtainer/raw/refs/heads/main/sso-delegation.tar
+labtainer sso-delegation
 
 # Bài 3: Passwordless SSO PKINIT (X.509 CA)
-imodule https://github.com/bac-ptit/labtainer/raw/main/sso-pkinit-hoangbac2004-imodule.tar
+imodule https://github.com/bac-ptit/labtainer/raw/refs/heads/main/sso-pkinit.tar
+labtainer sso-pkinit
 
 # Bài 4: Liên miền Cross-Realm Trust SSO
-imodule https://github.com/bac-ptit/labtainer/raw/main/sso-crossrealm-hoangbac2004-imodule.tar
+imodule https://github.com/bac-ptit/labtainer/raw/refs/heads/main/sso-crossrealm.tar
+labtainer sso-crossrealm
 
 # Bài 5: TGS Kerberoasting Attack & Hardening
-imodule https://github.com/bac-ptit/labtainer/raw/main/sso-kerberoasting-hoangbac2004-imodule.tar
+imodule https://github.com/bac-ptit/labtainer/raw/refs/heads/main/sso-kerberoasting.tar
+labtainer sso-kerberoasting
 
 # Bài 6: Pass-the-Ticket & Linux Kernel Keyring
-imodule https://github.com/bac-ptit/labtainer/raw/main/sso-passtheticket-hoangbac2004-imodule.tar
+imodule https://github.com/bac-ptit/labtainer/raw/refs/heads/main/sso-passtheticket.tar
+labtainer sso-passtheticket
 
 # Bài 7: Silver Ticket Forgery & Keytab Rotation
-imodule https://github.com/bac-ptit/labtainer/raw/main/sso-silverticket-hoangbac2004-imodule.tar
+imodule https://github.com/bac-ptit/labtainer/raw/refs/heads/main/sso-silverticket.tar
+labtainer sso-silverticket
 
 # Bài 8: Clock Skew Enforcement & Replay Cache
-imodule https://github.com/bac-ptit/labtainer/raw/main/sso-replay-skew-hoangbac2004-imodule.tar
+imodule https://github.com/bac-ptit/labtainer/raw/refs/heads/main/sso-replay-skew.tar
+labtainer sso-replay-skew
 ```
 
-#### Cách 2: Khởi chạy và chấm điểm tự động trong Labtainer
+#### Cách 2: Chấm điểm tự động trong Labtainer
 ```bash
-# Khởi động bài lab (ví dụ: sso-kerberos)
-labtainer -r sso-kerberos
-
-# Kiểm tra kết quả thực hành tự động (chấm điểm tự động)
-checkwork
+# Kiểm tra kết quả thực hành tự động sau khi hoàn thành bài lab
+checkwork <ten-bai-lab>
 ```
 
 ---
