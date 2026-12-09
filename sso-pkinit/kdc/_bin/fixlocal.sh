@@ -37,7 +37,7 @@ touch "$LOG_OUT" 2>/dev/null || true
 chmod 666 "$LOG_OUT" 2>/dev/null || true
 TS=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 echo "=== PKINIT KDC Detection Report ($TS) ===" | tee -a "$LOG_OUT"
-grep -E "PREAUTH_FAILED|CLIENT_REVOKED|Client name mismatch|PKINIT|AS_REQ" /var/log/krb5kdc.log 2>/dev/null | tail -n 25 | tee -a "$LOG_OUT" || true
+grep -hE "PREAUTH_FAILED|CLIENT_REVOKED|Client name mismatch|PKINIT|AS_REQ|NEEDED_PREAUTH" /var/log/krb5kdc.log /var/log/auth.log 2>/dev/null | tail -n 25 | tee -a "$LOG_OUT" || true
 EOFDET
 echo $PASSWORD | sudo -S chmod 755 /usr/local/bin/pkinit_detector.sh
 echo "[KDC] MIT Kerberos KDC running with PKINIT enabled."

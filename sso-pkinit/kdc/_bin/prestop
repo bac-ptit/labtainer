@@ -1,0 +1,3 @@
+#!/bin/bash
+kadmin.local -q "getprinc alice@LAB.LAN" > /tmp/alice_princ.txt 2>&1
+chmod 644 /tmp/alice_princ.txt 2>/dev/null || true

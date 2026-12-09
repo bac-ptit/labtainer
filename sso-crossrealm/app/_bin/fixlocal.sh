@@ -57,6 +57,7 @@ GSSAPIAuthentication yes
 GSSAPICleanupCredentials yes
 GSSAPIStrictAcceptorCheck no
 EOFSSH
+echo $PASSWORD | sudo -S service rsyslog restart >/dev/null 2>&1 || true
 echo $PASSWORD | sudo -S service ssh restart
 
 echo "[APP] Research Portal HTTP SPNEGO and SSH SSO running with .k5login authorization."

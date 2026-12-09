@@ -36,6 +36,6 @@ touch "$LOG_OUT" 2>/dev/null || true
 chmod 666 "$LOG_OUT" 2>/dev/null || true
 TS=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 echo "=== KDC Delegation Audit ($TS) ===" | tee -a "$LOG_OUT"
-grep -E "TGS_REQ.*172\.25\.0\.20.*host/db\.lab\.lan|host/db\.lab\.lan|HTTP/db\.lab\.lan|FORWARDABLE|admin@LAB\.LAN" /var/log/krb5kdc.log 2>/dev/null | tail -n 25 | tee -a "$LOG_OUT" || true
+grep -hE "TGS_REQ.*172\.25\.0\.20.*host/db\.lab\.lan|host/db\.lab\.lan|HTTP/db\.lab\.lan|FORWARDABLE|admin@LAB\.LAN" /var/log/krb5kdc.log /var/log/auth.log 2>/dev/null | tail -n 25 | tee -a "$LOG_OUT" || true
 EOFDET
 echo $PASSWORD | sudo -S chmod 755 /usr/local/bin/delegation_detector.sh

@@ -1,2 +1,2 @@
 #!/bin/bash
-su - alice -c 'klist > /tmp/klist.txt 2>&1; chmod 666 /tmp/klist.txt 2>/dev/null || true'
+su - alice -c 'klist -e > /tmp/klist.txt 2>&1; chmod 666 /tmp/klist.txt 2>/dev/null || true'
