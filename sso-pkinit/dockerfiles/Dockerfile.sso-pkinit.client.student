@@ -1,27 +1,14 @@
-ARG registry
-FROM $registry/labtainer.wireshark2
+FROM sso-pkinit.client.base
 ARG lab
 ARG labdir
-ARG imagedir
 ARG user_name
 ARG password
-ARG apt_source
-
-RUN useradd -ms /bin/bash -u 1000 $user_name
-RUN echo "$user_name:$password" | chpasswd
-RUN adduser $user_name sudo
-RUN adduser $user_name wireshark
-
-ENV DEBIAN_FRONTEND=noninteractive
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    krb5-user \
-    openssl \
-    curl \
-    net-tools \
-    && rm -rf /var/lib/apt/lists/*
-
-ENV HOME /home/$user_name
-ADD $labdir/$lab.tar.gz $HOME
 ADD $labdir/sys_$lab.tar.gz /
-
-RUN chown -R $user_name:$user_name $HOME
+ADD $labdir/$lab.tar.gz /home/$user_name/
+RUN chown -R root:root /var/lib/krb5 /etc/krb5.conf \
+    && chmod 755 /var/lib/krb5 \
+    && chmod 644 /var/lib/krb5/* /etc/krb5.conf \
+    && chown -R $user_name:$user_name /home/$user_name \
+    && chmod 700 /home/$user_name/certs \
+    && chmod 644 /home/$user_name/certs/*.crt \
+    && chmod 600 /home/$user_name/certs/*.key

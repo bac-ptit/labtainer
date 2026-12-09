@@ -1,3 +1,5 @@
 Kerberos TGS Kerberoasting Attack & Defense Lab.
 Evaluates service ticket extraction, offline cracking of service account credentials,
 enforcement of AES-256 encryption, service key rotation, and secure SPNEGO Web SSO.
+Includes Suricata (IDS/IPS) inspection of Kerberos traffic on TCP/88: the RC4-HMAC
+TGS-REP that Kerberoasting depends on is detected passively and can be dropped inline.

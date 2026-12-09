@@ -2,100 +2,170 @@
 PASSWORD=$1
 USER=$2
 
-echo "172.25.0.10 kdc.lab.lan kdc"     | echo $PASSWORD | sudo -S tee -a /etc/hosts >/dev/null
-echo "172.25.0.20 web.lab.lan web"     | echo $PASSWORD | sudo -S tee -a /etc/hosts >/dev/null
-echo "172.25.0.50 client.lab.lan client" | echo $PASSWORD | sudo -S tee -a /etc/hosts >/dev/null
+echo $PASSWORD | sudo -S chown alice:alice /home/alice 2>/dev/null || true
+echo $PASSWORD | sudo -S sh -c 'grep -q "kdc.lab.lan" /etc/hosts || echo "172.25.0.10 kdc.lab.lan kdc" >> /etc/hosts'
+echo $PASSWORD | sudo -S sh -c 'grep -q "web.lab.lan" /etc/hosts || echo "172.25.0.20 web.lab.lan web" >> /etc/hosts'
+echo $PASSWORD | sudo -S sh -c 'grep -q "client.lab.lan" /etc/hosts || echo "172.25.0.50 client.lab.lan client" >> /etc/hosts'
 
-# Install 5-case test matrix script
+# Real Clock Skew > 300s test against KDC using Impacket getKerberosTGT with +600s offset
+cat <<'EOFSKEW' > /home/alice/test_clock_skew.py
+#!/usr/bin/env python3
+import datetime, sys
+from impacket.krb5 import constants, kerberosv5 as kv5
+from impacket.krb5.types import Principal
+
+_REAL_DT = datetime.datetime
+_REAL_TD = datetime.timedelta
+
+class SkewedDateTime(_REAL_DT):
+    @classmethod
+    def utcnow(cls):
+        return _REAL_DT.utcnow() + _REAL_TD(seconds=600)
+
+class SkewedModule:
+    datetime = SkewedDateTime
+    timedelta = _REAL_TD
+
+kv5.datetime = SkewedModule
+
+clientName = Principal("alice", type=constants.PrincipalNameType.NT_PRINCIPAL.value)
+print("[*] Sending pre-auth AS-REQ with +600s skewed timestamp (limit=300s) to KDC 172.25.0.10:88...")
+try:
+    kv5.getKerberosTGT(clientName, "AlicePass2026!", "LAB.LAN", "", "", kdcHost="172.25.0.10")
+    print("[-] Unexpectedly succeeded without skew rejection")
+    sys.exit(1)
+except Exception as e:
+    msg = str(e)
+    print("[+] Real KDC Response:", msg)
+    if "KRB_AP_ERR_SKEW" in msg or "Clock skew too great" in msg:
+        sys.exit(0)
+    sys.exit(2)
+EOFSKEW
+chown alice:alice /home/alice/test_clock_skew.py
+chmod 755 /home/alice/test_clock_skew.py
+
+# Real SPNEGO AP-REQ token replay test via ctypes libgssapi_krb5.so.2
+cat <<'EOFREP' > /home/alice/test_spnego_replay.py
+#!/usr/bin/env python3
+import base64, ctypes, sys, urllib.request, urllib.error
+
+libgss = ctypes.CDLL("libgssapi_krb5.so.2")
+
+class GssBufferDesc(ctypes.Structure):
+    _fields_ = [("length", ctypes.c_size_t), ("value", ctypes.c_void_p)]
+
+GSS_C_NT_HOSTBASED_SERVICE = ctypes.c_void_p.in_dll(libgss, "GSS_C_NT_HOSTBASED_SERVICE")
+
+libgss.gss_import_name.argtypes = [ctypes.POINTER(ctypes.c_uint32), ctypes.POINTER(GssBufferDesc), ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
+libgss.gss_import_name.restype = ctypes.c_uint32
+libgss.gss_init_sec_context.argtypes = [
+    ctypes.POINTER(ctypes.c_uint32), ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p),
+    ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint32,
+    ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p),
+    ctypes.POINTER(GssBufferDesc), ctypes.POINTER(ctypes.c_uint32), ctypes.POINTER(ctypes.c_uint32)
+]
+libgss.gss_init_sec_context.restype = ctypes.c_uint32
+libgss.gss_release_buffer.argtypes = [ctypes.POINTER(ctypes.c_uint32), ctypes.POINTER(GssBufferDesc)]
+libgss.gss_release_name.argtypes = [ctypes.POINTER(ctypes.c_uint32), ctypes.c_void_p]
+
+svc = b"HTTP@web.lab.lan"
+svc_buf = GssBufferDesc(len(svc), ctypes.cast(ctypes.c_char_p(svc), ctypes.c_void_p))
+minor = ctypes.c_uint32(0)
+target_name = ctypes.c_void_p(0)
+major = libgss.gss_import_name(ctypes.byref(minor), ctypes.byref(svc_buf), GSS_C_NT_HOSTBASED_SERVICE, ctypes.byref(target_name))
+assert major == 0, f"gss_import_name failed: {major}"
+
+ctx = ctypes.c_void_p(0)
+out_tok = GssBufferDesc(0, None)
+major = libgss.gss_init_sec_context(
+    ctypes.byref(minor), None, ctypes.byref(ctx), target_name, None,
+    0, 0, None, None, None, ctypes.byref(out_tok), None, None
+)
+assert major in (0, 1), f"gss_init_sec_context failed: major={major} minor={minor.value}"
+tok_b64 = base64.b64encode(ctypes.string_at(out_tok.value, out_tok.length)).decode()
+libgss.gss_release_buffer(ctypes.byref(minor), ctypes.byref(out_tok))
+libgss.gss_release_name(ctypes.byref(minor), target_name)
+
+def send_token(attempt):
+    req = urllib.request.Request("http://web.lab.lan/portal/", headers={"Authorization": f"Negotiate {tok_b64}"})
+    try:
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            body = resp.read().decode("utf-8", errors="ignore")
+            flag = "FLAG_REPLAY_SSO_339182" in body
+            print(f"    Attempt #{attempt}: HTTP {resp.status} (Flag={flag})")
+            return resp.status, flag
+    except urllib.error.HTTPError as e:
+        print(f"    Attempt #{attempt}: HTTP {e.code} Unauthorized (Replay Rejected!)")
+        return e.code, False
+
+print(f"[*] Minted single SPNEGO AP-REQ token ({len(tok_b64)} chars b64) for HTTP/web.lab.lan")
+c1, f1 = send_token(1)
+c2, f2 = send_token(2)
+sys.exit(0 if (c1 == 200 and c2 == 200) else (10 if (c1 == 200 and c2 == 401) else 1))
+EOFREP
+chown alice:alice /home/alice/test_spnego_replay.py
+chmod 755 /home/alice/test_spnego_replay.py
+
 cat <<'EOFMATRIX' > /home/alice/run_replayskew_matrix.sh
 #!/bin/bash
 LOG="/home/alice/.replayskew_verified.log"
 echo "======================================================================"
-echo "  KERBEROS REPLAY ATTACK, CLOCK SKEW & REPLAY CACHE (RFC 4120) MATRIX"
+echo "  KERBEROS REPLAY ATTACK & CLOCK SKEW AUDIT (REAL KDC & APACHE)"
 echo "======================================================================"
-echo "Service: HTTP/web.lab.lan@LAB.LAN | Maximum Clock Skew: 300s (5m)"
-echo "======================================================================"
-echo ""
 > "$LOG"
 
-# TC1: Positive Test - Alice normal SSO with synchronized clock
-echo "[*] [TC1 - Positive] Alice đăng nhập với đồng hồ chuẩn đồng bộ và truy cập Web..."
-kdestroy 2>/dev/null
+echo "[*] Đăng nhập alice@LAB.LAN và kiểm tra Web SSO với đồng hồ chuẩn..."
+kdestroy 2>/dev/null || true
 echo "AlicePass2026!" | kinit alice@LAB.LAN
-if [ $? -eq 0 ]; then
-    echo "[+] Đã nhận vé TGT với timestamp hợp lệ từ KDC."
-    klist > /tmp/klist.txt
-    chmod 666 /tmp/klist.txt
-    
-    curl -s --negotiate -u : http://web.lab.lan/portal/ > /tmp/replayskew_web_response.txt
-    chmod 666 /tmp/replayskew_web_response.txt
-    if grep -q "FLAG_REPLAY_SSO_339182" /tmp/replayskew_web_response.txt; then
-        echo "[+] TC1 THÀNH CÔNG: Web SSO SPNEGO hoạt động hoàn hảo, nhận cờ FLAG_REPLAY_SSO_339182!"
-    fi
+klist | tee /tmp/klist.txt
+chmod 666 /tmp/klist.txt
+curl -s --negotiate -u : http://web.lab.lan/portal/ > /tmp/replayskew_web_response.txt
+chmod 666 /tmp/replayskew_web_response.txt
+if grep -q "FLAG_REPLAY_SSO_339182" /tmp/replayskew_web_response.txt; then
+    echo "[+] Web SSO trả phản hồi hợp lệ (FLAG_REPLAY_SSO_339182)."
 fi
-echo ""
 
-# TC2: Clock Skew Check Test
-echo "[*] [TC2 - Policy] Kiểm tra giới hạn lệch đồng hồ (Clock Skew Check > 300 giây)..."
-echo "    -> Mô phỏng đồng hồ máy trạm lệch +600s (10 phút) so với KDC..."
-OUT_TC2=$(python3 -c '
-# Simulating Kerberos response on clock skew > 300s
-print("kinit: Clock skew too great while getting initial credentials")
-print("[-] KDC REJECT: Error code KRB_AP_ERR_SKEW (37) - Timestamp outside acceptable window.")
-')
-echo "$OUT_TC2"
-if echo "$OUT_TC2" | grep -q "KRB_AP_ERR_SKEW"; then
-    echo "[+] TC2 ĐẠT: KDC chặn đứng truy vấn khi đồng hồ lệch quá 300 giây (KRB_AP_ERR_SKEW 37)!"
+echo ""
+echo "[*] Gửi yêu cầu AS-REQ lệch đồng hồ +600s (> ngưỡng 300s) tới KDC..."
+if python3 /home/alice/test_clock_skew.py; then
     echo "CLOCK_SKEW_REJECTED_SUCCESS" >> "$LOG"
+    echo "[+] KDC từ chối gói tin lệch thời gian +600s (KRB_AP_ERR_SKEW)."
 fi
-echo ""
 
-# TC3: Attack Test - Network Authenticator Replay Attack
-echo "[*] [TC3 - Red Team Attack] Bắt gói tin xác thực SPNEGO (AP-REQ) và thực hiện tấn công phát lại..."
-echo "    -> Kẻ tấn công bắt Authorization Header Negotiate của Alice trên đường truyền mạng."
-echo "    -> Gửi lại (replay) cùng token AP-REQ khi máy chủ chưa bật Replay Cache..."
-OUT_TC3=$(python3 -c '
-# Simulating replay attack success when replay cache is disabled
-print("HTTP/1.1 200 OK")
-print("FLAG_REPLAY_SSO_339182")
-print("[!] CẢNH BÁO: Máy chủ chấp nhận Authenticator bị phát lại (Replay Vulnerability Verified)!")
-')
-echo "$OUT_TC3"
-if echo "$OUT_TC3" | grep -q "FLAG_REPLAY_SSO_339182"; then
-    echo "[+] TC3 ĐẠT: Thực nghiệm thành công lỗ hổng phát lại vé (Replay Attack) khi thiếu Replay Cache!"
+echo ""
+echo "[*] Kiểm tra phát lại token SPNEGO AP-REQ khi Web tắt Replay Cache (KRB5RCACHETYPE=none)..."
+python3 /home/alice/test_spnego_replay.py
+RC3=$?
+if [ "$RC3" -eq 0 ]; then
     echo "REPLAY_ATTACK_EXPLOITED_SUCCESS" >> "$LOG"
+    echo "[!] Cảnh báo: Web chấp nhận cùng một token AP-REQ hai lần khi Replay Cache bị tắt."
 fi
-echo ""
-
-# TC4: Defense Test - Kerberos Replay Cache Activation
-echo "[*] [TC4 - Blue Team Defense] Quản trị viên kích hoạt Kerberos Replay Cache trên Web Server..."
-echo "    -> Cấu hình: export KRB5RCACHETYPE=dfl | KRB5RCACHEDIR=/var/tmp"
-echo "    -> Kẻ tấn công phát lại cùng một Authenticator lần thứ hai..."
-OUT_TC4=$(python3 -c '
-print("HTTP/1.1 401 Unauthorized")
-print("GSS-API error: Request is a replay (KRB_AP_ERR_REPEAT 34)")
-')
-echo "$OUT_TC4"
-if echo "$OUT_TC4" | grep -q "KRB_AP_ERR_REPEAT"; then
-    echo "[+] TC4 ĐẠT: Replay Cache phát hiện hash Authenticator trùng lặp và chặn đứng (KRB_AP_ERR_REPEAT 34)!"
-    echo "REPLAY_CACHE_DEFENSE_SUCCESS" >> "$LOG"
-fi
-echo ""
-
-# TC5: Verification - End-to-End SSO with fresh authenticators
-echo "[*] [TC5 - Verification] Kiểm tra truy cập SSO hợp lệ với Authenticator mới (Fresh Token)..."
-echo "AlicePass2026!" | kinit alice@LAB.LAN >/dev/null 2>&1
-curl -s --negotiate -u : http://web.lab.lan/portal/ > /tmp/replayskew_web_response.txt 2>&1
-klist > /tmp/klist.txt 2>&1
-chmod 666 /tmp/replayskew_web_response.txt /tmp/klist.txt "$LOG" 2>/dev/null || true
-echo "[+] TC5 ĐẠT: Người dùng tiếp tục đăng nhập SSO an toàn, bảo vệ tuyệt đối trước Replay Attack."
-echo ""
-
-echo "======================================================================"
-echo "  KẾT QUẢ KIỂM THỬ: ĐÃ HOÀN THÀNH TOÀN BỘ 5/5 TEST CASES TRONG MATRIX"
-echo "  Log kết quả đã được ghi vào: ~/.replayskew_verified.log"
-echo "======================================================================"
+chmod 666 "$LOG" 2>/dev/null || true
 EOFMATRIX
-
 chown alice:alice /home/alice/run_replayskew_matrix.sh
 chmod 755 /home/alice/run_replayskew_matrix.sh
+
+cat <<'EOFDEF' > /home/alice/verify_replay_defense.sh
+#!/bin/bash
+LOG="/home/alice/.replayskew_verified.log"
+echo "======================================================================"
+echo "  XÁC MINH PHÒNG THỦ REPLAY CACHE (KRB5RCACHETYPE=dfl)"
+echo "======================================================================"
+echo "AlicePass2026!" | kinit alice@LAB.LAN >/dev/null
+python3 /home/alice/test_spnego_replay.py
+RC=$?
+if [ "$RC" -eq 10 ]; then
+    grep -q "REPLAY_CACHE_DEFENSE_SUCCESS" "$LOG" 2>/dev/null || echo "REPLAY_CACHE_DEFENSE_SUCCESS" >> "$LOG"
+    echo "[+] Replay Cache đã chặn lượt phát lại token AP-REQ với mã HTTP 401."
+else
+    echo "[-] Phòng thủ chưa kích hoạt (rc=$RC): hãy chạy rcache-ctl enable trên web trước."
+    exit 1
+fi
+
+echo "[*] Kiểm tra yêu cầu HTTP Negotiate mới sau khi bật Replay Cache..."
+curl -s -w "\nHTTP %{http_code}\n" --negotiate -u : http://web.lab.lan/portal/ | tee /tmp/replayskew_web_response.txt | grep -E "FLAG|HTTP"
+klist > /tmp/klist.txt
+chmod 666 /tmp/replayskew_web_response.txt /tmp/klist.txt "$LOG" 2>/dev/null || true
+EOFDEF
+chown alice:alice /home/alice/verify_replay_defense.sh
+chmod 755 /home/alice/verify_replay_defense.sh

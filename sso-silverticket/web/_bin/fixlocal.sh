@@ -2,9 +2,9 @@
 PASSWORD=$1
 USER=$2
 
-echo "172.25.0.10 kdc.lab.lan kdc"     | echo $PASSWORD | sudo -S tee -a /etc/hosts >/dev/null
-echo "172.25.0.20 web.lab.lan web"     | echo $PASSWORD | sudo -S tee -a /etc/hosts >/dev/null
-echo "172.25.0.50 client.lab.lan client" | echo $PASSWORD | sudo -S tee -a /etc/hosts >/dev/null
+echo $PASSWORD | sudo -S sh -c 'echo "172.25.0.10 kdc.lab.lan kdc" >> /etc/hosts'
+echo $PASSWORD | sudo -S sh -c 'echo "172.25.0.20 web.lab.lan web" >> /etc/hosts'
+echo $PASSWORD | sudo -S sh -c 'echo "172.25.0.50 client.lab.lan client" >> /etc/hosts'
 
 # Generate service keytab with kvno 1
 echo $PASSWORD | sudo -S ktutil <<'EOFKT'
@@ -44,3 +44,26 @@ echo $PASSWORD | sudo -S a2dissite 000-default.conf >/dev/null 2>&1
 echo $PASSWORD | sudo -S service apache2 restart
 
 echo "[WEB] Apache HTTP SPNEGO running with admin console."
+
+# Install Keytab & Apache GSSAPI Anomaly Detector
+echo $PASSWORD | sudo -S tee /usr/local/bin/keytab_audit_detector.sh <<'EOFDET' >/dev/null
+#!/bin/bash
+LOG_OUT="/var/log/keytab_audit_alert.log"
+sudo touch "$LOG_OUT" 2>/dev/null || touch "$LOG_OUT"
+sudo chmod 666 "$LOG_OUT" 2>/dev/null || chmod 666 "$LOG_OUT" 2>/dev/null || true
+TS=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+echo "=== Keytab & GSSAPI Audit ($TS) ===" | tee -a "$LOG_OUT"
+for kt in /etc/apache2/http.keytab /var/backups/web_service.keytab; do
+    if [ -e "$kt" ]; then
+        MODE=$(stat -c "%a" "$kt")
+        OWNER=$(stat -c "%U:%G" "$kt")
+        if [ "$MODE" = "644" ] || [ "$MODE" = "666" ] || [ "$MODE" = "777" ]; then
+            echo "$TS [ALERT][KEYTAB-PERM] Over-permissive keytab: $kt mode=$MODE owner=$OWNER" | tee -a "$LOG_OUT"
+        else
+            echo "$TS [OK][KEYTAB-PERM] Hardened keytab: $kt mode=$MODE owner=$OWNER" | tee -a "$LOG_OUT"
+        fi
+    fi
+done
+grep -E "GSS ERROR|not found in keytab|wrong principal" /var/log/apache2/error.log 2>/dev/null | tail -n 10 | tee -a "$LOG_OUT" || true
+EOFDET
+echo $PASSWORD | sudo -S chmod 755 /usr/local/bin/keytab_audit_detector.sh

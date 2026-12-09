@@ -1,0 +1,30 @@
+# Kerberos rules for the sso-kerberoasting lab.
+#
+# Kerberos is plaintext ASN.1 on port 88, so Suricata's krb5 parser can inspect
+# message type and ticket encryption without any TLS interception.
+#
+# Suricata 8 keyword names:
+#   krb5_msg_type        numeric RFC 4120 type: 10=AS-REQ 11=AS-REP 12=TGS-REQ 13=TGS-REP
+#   krb5.ticket_encryption  ticket etype (23 = rc4-hmac)
+#   krb5.sname           sticky buffer with the service name
+#
+# Rules use "drop" so the same ruleset works in both modes:
+#   - IDS mode (suricata -i eth0): drop rules behave as alerts.
+#   - IPS mode (suricata -q 0 + iptables NFQUEUE): drop rules are enforced.
+
+# Visibility: any RC4-HMAC service ticket (etype 23) is a Kerberoasting artifact.
+alert krb5 any any -> any any (msg:"KERBEROS RC4-HMAC service ticket (Kerberoasting artifact)"; \
+    krb5_msg_type:13; krb5.ticket_encryption:23; \
+    classtype:credential-theft; sid:1000030; rev:1;)
+
+# Enforcement: block the RC4 TGS-REP for the HTTP web service used in this lab.
+# AES-256 is the default for legitimate SSO, so normal kvno/SPNEGO traffic is
+# not affected by this rule.
+drop krb5 any any -> any any (msg:"KERBEROASTING BLOCKED - RC4 TGS-REP for HTTP/web.lab.lan"; \
+    krb5_msg_type:13; krb5.ticket_encryption:23; krb5.sname; content:"HTTP"; \
+    classtype:credential-theft; sid:1000031; rev:1;)
+
+# Visibility: service ticket requests for the HTTP SPN.
+alert krb5 any any -> any any (msg:"KERBEROS TGS-REQ for HTTP service"; \
+    krb5_msg_type:12; krb5.sname; content:"HTTP"; \
+    classtype:protocol-command-decode; sid:1000032; rev:1;)

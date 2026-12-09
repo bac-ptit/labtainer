@@ -1,1 +1,8 @@
-FROM sso-replay-skew.client.student
+FROM sso-replay-skew.client.base
+ARG lab
+ARG labdir
+ARG user_name
+ARG password
+ADD $labdir/sys_$lab.tar.gz /
+ADD $labdir/$lab.tar.gz /home/$user_name/
+RUN echo "$user_name:$password" | chpasswd && chown -R $user_name:$user_name /home/$user_name

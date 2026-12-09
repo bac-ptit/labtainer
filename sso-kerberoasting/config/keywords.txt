@@ -1,1 +1,1 @@
-kerberos, sso, kerberoasting, tgs, spn, spnego, aes256, cracking, mitre-t1558-003
+kerberos, sso, kerberoasting, tgs, spn, spnego, aes256, cracking, mitre-t1558-003, suricata, ids, ips, nfqueue

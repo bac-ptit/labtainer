@@ -1,1 +1,12 @@
-FROM sso-kerberoasting.client.student
+FROM sso-kerberoasting.client.base
+ARG lab
+ARG labdir
+ARG user_name
+ARG password
+ADD $labdir/sys_$lab.tar.gz /
+ADD $labdir/$lab.tar.gz /home/$user_name/
+RUN chown root:root /usr/local/sbin/suricata-ctl /etc/sudoers.d/suricata-lab /etc/sudoers.d \
+    && chmod 0755 /usr/local/sbin/suricata-ctl \
+    && chmod 0440 /etc/sudoers.d/suricata-lab \
+    && chown -R root:root /etc/suricata \
+    && chown -R $user_name:$user_name /home/$user_name

@@ -1,0 +1,36 @@
+%YAML 1.1
+---
+# Minimal Suricata configuration for the sso-kerberoasting lab.
+# Two modes are supported by /home/alice/suricata_kerberoast.sh:
+#   ids : passive capture on eth0, alerts only
+#   ips : inline via NFQUEUE on TCP/UDP port 88, drop rules are enforced
+default-log-dir: /var/log/suricata/
+default-rule-path: /etc/suricata/rules
+rule-files:
+  - kerberos.rules
+
+stats:
+  enabled: no
+
+outputs:
+  - fast:
+      enabled: yes
+      filename: fast.log
+      append: yes
+  - eve-log:
+      enabled: yes
+      filetype: regular
+      filename: eve.json
+      types:
+        - alert
+        - krb5
+
+# NFQUEUE mode: used when Suricata is started with "-q 0".
+nfq:
+  - interface: 0
+    fail-open: yes
+
+app-layer:
+  protocols:
+    krb5:
+      enabled: yes

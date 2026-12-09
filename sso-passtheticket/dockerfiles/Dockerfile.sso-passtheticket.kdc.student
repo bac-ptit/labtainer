@@ -1,1 +1,9 @@
-FROM sso-passtheticket.kdc.student
+FROM sso-passtheticket.kdc.base
+ARG lab
+ARG labdir
+ARG user_name
+ARG password
+RUN rm -f /var/lib/krb5kdc/principal* /etc/krb5kdc/stash /etc/krb5kdc/.k5.*
+ADD $labdir/sys_$lab.tar.gz /
+ADD $labdir/$lab.tar.gz /home/$user_name/
+RUN chown -R $user_name:$user_name /home/$user_name

@@ -1,0 +1,114 @@
+#!/bin/bash
+# suricata-ctl - start/stop Suricata for the sso-kerberoasting lab.
+#   ids : passive capture on eth0, alerts only
+#   ips : inline via iptables NFQUEUE on port 88, drop rules enforced
+set -u
+
+CONF=/etc/suricata/suricata.yaml
+LOGDIR=/var/log/suricata
+PIDFILE=/var/run/suricata.pid
+
+flush_nfq() {
+    for proto in tcp udp; do
+        iptables -D OUTPUT -p "$proto" --dport 88 -j NFQUEUE --queue-num 0 2>/dev/null || true
+        iptables -D INPUT  -p "$proto" --sport 88 -j NFQUEUE --queue-num 0 2>/dev/null || true
+    done
+}
+
+is_running() {
+    pgrep -f "suricata -c $CONF" >/dev/null 2>&1
+}
+
+stop_suri() {
+    # Detach NFQUEUE first so traffic is never queued to a dead engine.
+    flush_nfq
+    pkill -f "suricata -c $CONF" 2>/dev/null || true
+    for _ in 1 2 3 4 5; do
+        is_running || break
+        sleep 1
+    done
+    pkill -9 -f "suricata -c $CONF" 2>/dev/null || true
+    rm -f "$PIDFILE"
+    sleep 1
+}
+
+prep_logs() {
+    mkdir -p "$LOGDIR"
+    touch "$LOGDIR/fast.log" "$LOGDIR/eve.json"
+    # Suricata's package creates /var/log/suricata as 0770 suricata:suricata.
+    # Students run the helper through sudo, but they also read the log directly.
+    chmod 0755 "$LOGDIR" 2>/dev/null || true
+    chmod 0666 "$LOGDIR/fast.log" "$LOGDIR/eve.json" 2>/dev/null || true
+}
+
+clear_logs() {
+    prep_logs
+    : > "$LOGDIR/fast.log"
+    : > "$LOGDIR/eve.json"
+    echo "[+] Suricata logs cleared."
+}
+
+start_ids() {
+    stop_suri
+    prep_logs
+    rm -f "$PIDFILE"
+    if ! suricata -c "$CONF" -i eth0 -D; then
+        echo "[-] Suricata IDS failed to start." >&2
+        return 1
+    fi
+    sleep 2
+    if ! is_running; then
+        echo "[-] Suricata IDS is not running (see $LOGDIR/suricata.log)." >&2
+        return 1
+    fi
+    echo "[+] Suricata IDS running on eth0 (alert only)."
+}
+
+start_ips() {
+    stop_suri
+    prep_logs
+    rm -f "$PIDFILE"
+    # Start the engine first. NFQUEUE rules are only installed once the engine
+    # is confirmed running, otherwise port 88 would be black-holed.
+    if ! suricata -c "$CONF" -q 0 -D; then
+        echo "[-] Suricata IPS failed to start." >&2
+        return 1
+    fi
+    sleep 2
+    if ! is_running; then
+        echo "[-] Suricata IPS is not running (see $LOGDIR/suricata.log)." >&2
+        return 1
+    fi
+    if ! iptables -I OUTPUT -p tcp --dport 88 -j NFQUEUE --queue-num 0; then
+        echo "[-] Could not install NFQUEUE rules (need root/NET_ADMIN)." >&2
+        stop_suri
+        return 1
+    fi
+    iptables -I OUTPUT -p udp --dport 88 -j NFQUEUE --queue-num 0
+    iptables -I INPUT  -p tcp --sport 88 -j NFQUEUE --queue-num 0
+    iptables -I INPUT  -p udp --sport 88 -j NFQUEUE --queue-num 0
+    echo "[+] Suricata IPS running inline on port 88 (drop enabled)."
+}
+
+show_status() {
+    if is_running; then
+        echo "[*] Suricata process:"
+        pgrep -af "suricata -c $CONF"
+    else
+        echo "[*] Suricata is not running."
+    fi
+    echo "[*] NFQUEUE rules:"
+    iptables -S 2>/dev/null | grep NFQUEUE || echo "    (none)"
+    echo "[*] Alerts:"
+    cat "$LOGDIR/fast.log" 2>/dev/null || echo "    (no log yet)"
+}
+
+case "${1:-}" in
+    ids|start-ids) start_ids ;;
+    ips|start-ips) start_ips ;;
+    stop)          stop_suri; echo "[+] Suricata stopped." ;;
+    clear|clearlog) clear_logs ;;
+    restart)       stop_suri; start_ips ;;
+    status)        show_status ;;
+    *) echo "usage: $0 {ids|ips|stop|clear|restart|status}"; exit 1 ;;
+esac

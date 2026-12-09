@@ -2,9 +2,9 @@
 PASSWORD=$1
 USER=$2
 
-echo "172.25.0.10 kdc.lab.lan kdc"         | echo $PASSWORD | sudo -S tee -a /etc/hosts >/dev/null
-echo "172.25.0.20 app.lab.lan app"         | echo $PASSWORD | sudo -S tee -a /etc/hosts >/dev/null
-echo "172.25.0.50 workstation.lab.lan workstation client" | echo $PASSWORD | sudo -S tee -a /etc/hosts >/dev/null
+echo $PASSWORD | sudo -S sh -c 'echo "172.25.0.10 kdc.lab.lan kdc" >> /etc/hosts'
+echo $PASSWORD | sudo -S sh -c 'echo "172.25.0.20 app.lab.lan app" >> /etc/hosts'
+echo $PASSWORD | sudo -S sh -c 'echo "172.25.0.50 workstation.lab.lan workstation client" >> /etc/hosts'
 
 if [ ! -f /var/lib/krb5kdc/principal ]; then
     echo $PASSWORD | sudo -S kdb5_util create -s -P MasterKey2026!

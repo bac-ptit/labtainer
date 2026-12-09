@@ -2,10 +2,10 @@
 PASSWORD=$1
 USER=$2
 
-echo "172.25.0.10 ca.lab.lan ca" | echo $PASSWORD | sudo -S tee -a /etc/hosts >/dev/null
-echo "172.25.0.20 kdc.lab.lan kdc" | echo $PASSWORD | sudo -S tee -a /etc/hosts >/dev/null
-echo "172.25.0.30 app.lab.lan app" | echo $PASSWORD | sudo -S tee -a /etc/hosts >/dev/null
-echo "172.25.0.50 client.lab.lan client" | echo $PASSWORD | sudo -S tee -a /etc/hosts >/dev/null
+echo $PASSWORD | sudo -S sh -c 'echo "172.25.0.10 ca.lab.lan ca" >> /etc/hosts'
+echo $PASSWORD | sudo -S sh -c 'echo "172.25.0.20 kdc.lab.lan kdc" >> /etc/hosts'
+echo $PASSWORD | sudo -S sh -c 'echo "172.25.0.30 app.lab.lan app" >> /etc/hosts'
+echo $PASSWORD | sudo -S sh -c 'echo "172.25.0.50 client.lab.lan client" >> /etc/hosts'
 
 # Generate keytab for HTTP/app.lab.lan and host/app.lab.lan
 echo $PASSWORD | sudo -S ktutil <<'EOFKT'
@@ -48,7 +48,7 @@ echo $PASSWORD | sudo -S service apache2 restart
 
 # Ensure user alice exists for SSH SSO
 echo $PASSWORD | sudo -S useradd -m -s /bin/bash alice 2>/dev/null || true
-echo "alice:Password123!" | echo $PASSWORD | sudo -S chpasswd
+echo $PASSWORD | sudo -S sh -c 'echo "alice:Password123!" | chpasswd'
 
 # Configure SSH GSSAPI
 echo $PASSWORD | sudo -S tee -a /etc/ssh/sshd_config <<'EOFSSH'
