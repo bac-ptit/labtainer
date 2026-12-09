@@ -3,5 +3,4 @@ klist
 kdestroy
 curl
 ssh
-john
 python3

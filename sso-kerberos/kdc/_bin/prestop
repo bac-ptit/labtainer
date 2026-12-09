@@ -1,0 +1,7 @@
+#!/bin/bash
+kadmin.local -q "getprinc backup_svc@LAB.LAN" > /tmp/backup_svc_princ.txt 2>&1
+chmod 644 /tmp/backup_svc_princ.txt 2>/dev/null || true
+if [ -f /var/ossec/logs/alerts/alerts.json ]; then
+    cp -f /var/ossec/logs/alerts/alerts.json /tmp/wazuh_alerts.json
+    chmod 644 /tmp/wazuh_alerts.json 2>/dev/null || true
+fi

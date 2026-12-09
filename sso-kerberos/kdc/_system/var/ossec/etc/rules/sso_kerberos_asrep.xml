@@ -1,0 +1,36 @@
+<group name="sso,kerberos,asrep,">
+  <rule id="100800" level="3">
+    <decoded_as>sso-krb5kdc</decoded_as>
+    <description>Kerberos KDC AS_REQ authentication event observed</description>
+    <group>kerberos_base,</group>
+  </rule>
+
+  <rule id="100801" level="10">
+    <if_sid>100800</if_sid>
+    <action>ISSUE</action>
+    <user>backup_svc@LAB.LAN</user>
+    <description>Critical Kerberos AS-REP Roasting Exposure: TGT issued without Pre-Authentication for service account</description>
+    <mitre>
+      <id>T1558.004</id>
+    </mitre>
+    <group>kerberos_asrep,authentication_exposure,</group>
+  </rule>
+
+  <rule id="100802" level="12" frequency="2" timeframe="120">
+    <if_matched_sid>100801</if_matched_sid>
+    <same_source_ip />
+    <description>Repeated AS-REP Roasting Probing Detected from the Same Source IP within 120s</description>
+    <mitre>
+      <id>T1558.004</id>
+    </mitre>
+    <group>kerberos_asrep,correlation_alert,</group>
+  </rule>
+
+  <rule id="100803" level="7">
+    <if_sid>100800</if_sid>
+    <action>NEEDED_PREAUTH</action>
+    <user>backup_svc@LAB.LAN</user>
+    <description>Kerberos Defense Verified: KDC enforced Pre-Authentication and blocked unauthenticated AS-REQ (KDC_ERR_PREAUTH_REQUIRED)</description>
+    <group>kerberos_defense,preauth_enforced,</group>
+  </rule>
+</group>

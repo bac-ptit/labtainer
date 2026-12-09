@@ -1,0 +1,18 @@
+<decoder name="sso-krb5kdc">
+  <program_name>^krb5kdc</program_name>
+  <prematch>AS_REQ </prematch>
+</decoder>
+
+<decoder name="sso-krb5kdc-issue">
+  <parent>sso-krb5kdc</parent>
+  <prematch>: ISSUE: </prematch>
+  <regex type="pcre2">AS_REQ \([^)]+\) (\S+): (ISSUE): [^,]+, [^,]+, (\S+) for </regex>
+  <order>srcip,action,dstuser</order>
+</decoder>
+
+<decoder name="sso-krb5kdc-preauth">
+  <parent>sso-krb5kdc</parent>
+  <prematch>: NEEDED_PREAUTH:|: PREAUTH_FAILED:</prematch>
+  <regex type="pcre2">AS_REQ \([^)]+\) (\S+): (NEEDED_PREAUTH|PREAUTH_FAILED): (\S+) for </regex>
+  <order>srcip,action,dstuser</order>
+</decoder>

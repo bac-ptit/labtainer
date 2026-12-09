@@ -3,6 +3,15 @@
 PASSWORD=$1
 USER=$2
 
+# Ensure FQDN host mappings exist in /etc/hosts
+sudo sed -i -e '/lab\.lan/d' -e '/password123/d' /etc/hosts 2>/dev/null || true
+sudo sh -c 'cat >> /etc/hosts << "EOF"
+172.25.0.10 kdc.lab.lan
+172.25.0.20 web.lab.lan
+172.25.0.30 ssh.lab.lan
+172.25.0.50 client.lab.lan
+EOF'
+
 # Generate Apache keytab with matching key and principal
 echo $PASSWORD | sudo -S ktutil <<EOF
 add_entry -password -p HTTP/web.lab.lan@LAB.LAN -k 1 -e aes256-cts-hmac-sha1-96

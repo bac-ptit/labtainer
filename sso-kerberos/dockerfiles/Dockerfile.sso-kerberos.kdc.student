@@ -18,7 +18,16 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     krb5-user \
     bsdmainutils \
     net-tools \
-    && rm -rf /var/lib/apt/lists/*
+    curl \
+    gnupg \
+    apt-transport-https \
+    ca-certificates \
+    jq \
+    && curl -fsSL https://packages.wazuh.com/key/GPG-KEY-WAZUH | gpg --dearmor -o /usr/share/keyrings/wazuh.gpg \
+    && echo "deb [signed-by=/usr/share/keyrings/wazuh.gpg] https://packages.wazuh.com/4.x/apt/ stable main" > /etc/apt/sources.list.d/wazuh.list \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends wazuh-manager=4.7.5-1 \
+    && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
 
 ENV HOME /home/$user_name
 ADD $labdir/$lab.tar.gz $HOME
