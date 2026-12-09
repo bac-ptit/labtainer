@@ -16,7 +16,7 @@ Bộ 8 bài lab mô phỏng toàn diện các kiến trúc Đăng nhập một l
 
 | STT | Bài Lab | Kiến trúc SSO & Dịch vụ | Kịch bản Tấn công (Red Team) | Giải pháp Phòng thủ (Blue Team) | Báo cáo Học thuật |
 | :---: | :--- | :--- | :--- | :--- | :---: |
-| **01** | `sso-kerberos` | Web SPNEGO (Apache), SSH GSS-API & Wazuh SIEM 4.7.5 | Kiểm chứng phơi nhiễm AS-REP (MITRE T1558.004) khi tắt Pre-Auth | Phát hiện Wazuh Rule 100801/100802/100803, bật `+requires_preauth` (lỗi 25) & AES-256 | [📄 SSO_Kerberos.docx](docs/reports/SSO_Kerberos.docx) \| [📕 .pdf](docs/reports/SSO_Kerberos.pdf) |
+| **01** | `sso-asrep-roasting` | Web SPNEGO (Apache), SSH GSS-API & Wazuh SIEM 4.7.5 | Kiểm chứng phơi nhiễm AS-REP (MITRE T1558.004) khi tắt Pre-Auth | Phát hiện Wazuh Rule 100801/100802/100803, bật `+requires_preauth` (lỗi 25) & AES-256 | [📄 SSO_Kerberos.docx](docs/reports/SSO_Kerberos.docx) \| [📕 .pdf](docs/reports/SSO_Kerberos.pdf) |
 | **02** | `sso-delegation` | Multi-tier SSO (Client → Web Frontend → Backend DB) | Khai thác Unconstrained Delegation, trích xuất ccache chiếm quyền root | Chặn vé chuyển tiếp (`modprinc -forwardable`), kích hoạt Constrained S4U2Proxy | [📄 SSO_Delegation.docx](docs/reports/SSO_Delegation.docx) \| [📕 .pdf](docs/reports/SSO_Delegation.pdf) |
 | **03** | `sso-pkinit` | Passwordless SSO qua Chứng chỉ số X.509 (RFC 4556) | Cố tình nạp chứng chỉ giả mạo hoặc chứng chỉ đã bị thu hồi (Revoked) | Kiểm tra CRL thời gian thực, đối soát SAN và xóa mật khẩu tĩnh (`-nokey`) | [📄 SSO_PKINIT.docx](docs/reports/SSO_PKINIT.docx) \| [📕 .pdf](docs/reports/SSO_PKINIT.pdf) |
 | **04** | `sso-crossrealm` | SSO Liên miền (Inter-realm Trust: STUDENT.LAB ↔ RESEARCH.LAB) | Lợi dụng vé chéo trái phép, mạo danh người dùng không thuộc danh sách phê duyệt | Cô lập phân quyền qua `.k5login`, thu hồi khóa vé chéo, chuẩn AES-256 | [📄 SSO_CrossRealm.docx](docs/reports/SSO_CrossRealm.docx) \| [📕 .pdf](docs/reports/SSO_CrossRealm.pdf) |
@@ -31,9 +31,9 @@ Bộ 8 bài lab mô phỏng toàn diện các kiến trúc Đăng nhập một l
 
 #### Cách 1: Cài đặt và khởi chạy trực tiếp qua `imodule`
 ```bash
-# Bài 1: SSO Cơ bản & AS-REP Roasting
-imodule https://github.com/bac-ptit/labtainer/raw/refs/heads/main/sso-kerberos.tar
-labtainer sso-kerberos
+# Bài 1: AS-REP Roasting, Phát hiện Wazuh SIEM & Phòng thủ Pre-Auth
+imodule https://github.com/bac-ptit/labtainer/raw/refs/heads/main/sso-asrep-roasting.tar
+labtainer sso-asrep-roasting
 
 # Bài 2: Ticket Delegation & Unconstrained Delegation Risk
 imodule https://github.com/bac-ptit/labtainer/raw/refs/heads/main/sso-delegation.tar

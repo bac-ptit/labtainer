@@ -5,8 +5,8 @@
 
 ## 📌 BẠN CẦN COPY FILE NÀO MANG THEO?
 
-Trong thư mục `sso-kerberos/` của máy hiện tại, bạn chỉ cần copy **DUY NHẤT 1 FILE**:
-👉 **`sso-kerberos-lab-source.zip`** *(Dung lượng siêu nhẹ: chỉ **112 KB**)*
+Trong thư mục `sso-asrep-roasting/` của máy hiện tại, bạn chỉ cần copy **DUY NHẤT 1 FILE**:
+👉 **`sso-asrep-roasting-lab-source.zip`** *(Dung lượng siêu nhẹ: chỉ **112 KB**)*
 
 Bạn có thể gửi file này qua Zalo, Email, Google Drive hoặc USB để mang sang máy tính mới.
 
@@ -19,14 +19,14 @@ Bạn có thể gửi file này qua Zalo, Email, Google Drive hoặc USB để m
 
 ### BƯỚC 1: ĐẶT BÀI LAB VÀO ĐÚNG THƯ MỤC TRÊN MÁY MỚI
 1. Mở Terminal trên máy mới.
-2. Giả sử bạn tải file `sso-kerberos-lab-source.zip` về thư mục `Downloads` (hoặc Desktop), hãy chạy lệnh giải nén trực tiếp vào thư mục labs của Labtainers:
+2. Giả sử bạn tải file `sso-asrep-roasting-lab-source.zip` về thư mục `Downloads` (hoặc Desktop), hãy chạy lệnh giải nén trực tiếp vào thư mục labs của Labtainers:
 
 ```bash
 # Giải nén trực tiếp vào thư mục labs của Labtainers:
-unzip ~/Downloads/sso-kerberos-lab-source.zip -d /home/student/labtainer/trunk/labs/
+unzip ~/Downloads/sso-asrep-roasting-lab-source.zip -d /home/student/labtainer/trunk/labs/
 ```
 
-*(Sau khi giải nén, thư mục bài lab sẽ nằm chính xác tại: `/home/student/labtainer/trunk/labs/sso-kerberos`)*
+*(Sau khi giải nén, thư mục bài lab sẽ nằm chính xác tại: `/home/student/labtainer/trunk/labs/sso-asrep-roasting`)*
 
 ---
 
@@ -35,13 +35,13 @@ Chuyển vào thư mục làm việc của sinh viên và khởi động:
 
 ```bash
 cd /home/student/labtainer/labtainer-student
-labtainer sso-kerberos
+labtainer sso-asrep-roasting
 ```
 
 *Hoặc nếu lệnh `labtainer` chưa nạp biến môi trường, bạn chạy lệnh chuẩn:*
 ```bash
 cd /home/student/labtainer/labtainer-student
-/opt/labtainer/venv/bin/python bin/start.py sso-kerberos
+/opt/labtainer/venv/bin/python bin/start.py sso-asrep-roasting
 ```
 
 > ⏳ **Lưu ý:** Lần đầu tiên chạy trên máy mới, Labtainers sẽ mất khoảng **1 - 3 phút** để tự động build 4 container Docker (`kdc`, `web`, `ssh`, `client`) từ các tệp cấu hình có sẵn trong thư mục 112 KB này.
@@ -53,7 +53,7 @@ Sau khi hệ thống khởi động thành công 4 container, bạn mở một t
 
 ```bash
 # Vào máy trạm sinh viên:
-docker exec -it -u alice sso-kerberos.client.student bash
+docker exec -it -u alice sso-asrep-roasting.client.student bash
 
 # 1. Lấy vé Kerberos TGT (Mật khẩu: Password123!):
 kinit alice
@@ -80,7 +80,7 @@ exit
 Từ terminal máy host (bên ngoài container), chạy:
 
 ```bash
-checkwork sso-kerberos
+checkwork sso-asrep-roasting
 ```
 👉 Kết quả sẽ báo: **`100% COMPLETED (4/4 GOALS Y)`**.
 
@@ -90,7 +90,7 @@ checkwork sso-kerberos
 Khi làm xong hoặc trước khi tắt máy, chạy:
 
 ```bash
-stoplab sso-kerberos
+stoplab sso-asrep-roasting
 ```
 
 ---
@@ -100,10 +100,10 @@ stoplab sso-kerberos
 Nếu máy tính mới hoàn toàn **không có mạng Internet** để Labtainers tải các gói cập nhật khi build lần đầu:
 1. **Trên máy cũ (máy hiện tại):** Bạn xuất 4 Docker images ra file nén USB:
    ```bash
-   docker save sso-kerberos.kdc.student sso-kerberos.web.student sso-kerberos.ssh.student sso-kerberos.client.student | gzip > sso-kerberos-docker-images.tar.gz
+   docker save sso-asrep-roasting.kdc.student sso-asrep-roasting.web.student sso-asrep-roasting.ssh.student sso-asrep-roasting.client.student | gzip > sso-asrep-roasting-docker-images.tar.gz
    ```
 2. **Trên máy mới:** Cắm USB vào và nạp images vào Docker:
    ```bash
-   docker load < sso-kerberos-docker-images.tar.gz
+   docker load < sso-asrep-roasting-docker-images.tar.gz
    ```
-   *(Sau đó giải nén file zip 112 KB vào `/home/student/labtainer/trunk/labs/` và chạy `labtainer sso-kerberos` hoàn toàn offline 100%).*
+   *(Sau đó giải nén file zip 112 KB vào `/home/student/labtainer/trunk/labs/` và chạy `labtainer sso-asrep-roasting` hoàn toàn offline 100%).*
