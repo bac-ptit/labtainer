@@ -10,3 +10,14 @@ RUN chown root:root /usr/local/sbin/suricata-ctl /etc/sudoers.d/suricata-lab /et
     && chmod 0440 /etc/sudoers.d/suricata-lab \
     && chown -R root:root /etc/suricata \
     && chown -R $user_name:$user_name /home/$user_name
+
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends firefox \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /etc/firefox /usr/lib/firefox/distribution \
+    && printf 'pref("network.negotiate-auth.trusted-uris", ".lab.lan");\npref("network.negotiate-auth.delegation-uris", ".lab.lan");\npref("browser.shell.checkDefaultBrowser", false);\npref("datareporting.policy.firstRunURL", "");\n' > /etc/firefox/syspref.js \
+    && printf '{\n  "policies": {\n    "Authentication": {\n      "SPNEGO": [".lab.lan"],\n      "Delegated": [".lab.lan"]\n    },\n    "DisableTelemetry": true,\n    "DontCheckDefaultBrowser": true,\n    "OverrideFirstRunPage": ""\n  }\n}\n' > /usr/lib/firefox/distribution/policies.json
+
+USER root
+LABEL version="3"
+LABEL base="labtainers/labtainer.base2.739eee77f8d3"
